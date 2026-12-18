@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nipple Pleasure Zine</title>
+<meta name="claude:search" content="An online reading room for one zine by Daki. The closed zine stands on a dark ground; clicking it opens a 3D flipbook with page-turn animation, arrow navigation, an optional music mix and a PDF download. Also a digital zine or flipbook viewer.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one white room. Closed zines side by side; the chosen one glides to the centre and opens as a 3D spread, the other parks half off-screen at the edge. Single deliberate light look, same room as the first flipbook. */
+:root{
+  --bg:#171414; --fg:#e8423a; --muted:#e8423a; --accent:#e8423a; --edge:#e8423a; --glow:0 0 4px rgba(232,66,58,.9), 0 0 12px rgba(232,66,58,.65), 0 0 26px rgba(232,66,58,.35); --shadow:rgba(0,0,0,.75);
+  --mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--mono);overflow:hidden;margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+.room{position:fixed;inset:0;perspective:6000px;overflow:hidden}
+.zine{position:absolute;left:50%;top:50%;width:calc(var(--pw)*2);height:var(--ph);
+  transition:transform .9s cubic-bezier(.6,.02,.2,1), opacity .6s;transform-style:preserve-3d;cursor:pointer}
+.zine:not(.active):focus-visible{outline:2px solid var(--accent);outline-offset:6px}
+.zine.active{outline:none}
+.book{position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.45,.05,.25,1);transform-style:preserve-3d}
+.half{position:absolute;top:0;width:var(--pw);height:var(--ph);background-size:cover;background-position:center}
+.half.l{left:0}.half.r{left:var(--pw)}
+.half.empty{background:none!important;box-shadow:none!important;border:0!important}
+/* only visible paper reacts to clicks: the empty half of a closed zine's box must not cover the other zine */
+.zine{pointer-events:none}
+.half:not(.empty),.leaf,.zine .dl{pointer-events:auto}
+.half:not(.empty){box-shadow:0 18px 40px -18px var(--shadow)}
+.half.l:not(.empty)::after,.half.r:not(.empty)::after{content:"";position:absolute;inset:0;pointer-events:none}
+.half.l:not(.empty)::after{background:linear-gradient(to left,rgba(0,0,0,.16),rgba(0,0,0,0) 9%)}
+.half.r:not(.empty)::after{background:linear-gradient(to right,rgba(0,0,0,.16),rgba(0,0,0,0) 9%)}
+
+.leaf{position:absolute;top:0;left:var(--pw);width:var(--pw);height:var(--ph);transform-origin:left center;transform-style:preserve-3d;z-index:5;will-change:transform}
+.face{position:absolute;inset:0;background-size:cover;background-position:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.face::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--shade,0);pointer-events:none}
+.label{position:absolute;left:50%;top:100%;transform:translateX(-50%) scale(var(--inv,1));transform-origin:50% 0;padding-top:16px;text-align:center;white-space:nowrap;
+  font-size:13px;letter-spacing:.1em;transition:opacity .4s;pointer-events:none}
+.label b{display:block;font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.dl{display:inline-block;text-decoration:none;pointer-events:auto;margin-top:12px;font:10px var(--mono);letter-spacing:.1em;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;cursor:pointer}
+.dl:hover{border-color:var(--accent)}
+.dl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dl[disabled]{opacity:.6;cursor:default}
+.zine.active .label,.zine.side .label{opacity:0}
+.zine.side{opacity:.9;z-index:1}
+.zine.active{z-index:2}
+.hud{z-index:15;flex-wrap:wrap;row-gap:4px;text-align:center;position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;
+  font-size:12px;letter-spacing:.08em;color:var(--muted);pointer-events:none;padding-inline:max(16px, env(safe-area-inset-left, 0px))}
+.hud b{order:-1;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums;font-size:11px;letter-spacing:.12em}
+.hud b:empty{display:none}
+.hint{position:fixed;top:calc(var(--ht,104px) + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;pointer-events:none;transition:opacity .6s}
+.backbtn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:max(16px, env(safe-area-inset-left, 0px));z-index:20;
+  font:12px var(--mono);letter-spacing:.08em;background:var(--bg);color:var(--fg);border:1px solid var(--edge);border-radius:999px;padding:7px 14px;cursor:pointer}
+.backbtn:focus-visible,.arrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.arrow{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:var(--bg);color:var(--fg);
+  font:16px var(--mono);display:grid;place-items:center;cursor:pointer;z-index:20}
+.arrow.prev{left:max(16px, env(safe-area-inset-left, 0px))}.arrow.next{right:max(16px, env(safe-area-inset-right, 0px))}
+.arrow[disabled]{opacity:.25;cursor:default}
+@media (max-width:640px){.arrow{display:none}}
+@media (prefers-reduced-motion:reduce){.zine,.book{transition:none}}
+.sndw{position:fixed;z-index:20;left:50%;transform:translateX(-50%);top:calc(var(--st,44px) + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;gap:8px;white-space:nowrap;font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.sndw a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--edge)}
+.sndw a:hover{color:var(--fg)}
+.snd{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:999px;padding:6px 14px;line-height:1.2;cursor:pointer}
+.snd:hover{border-color:var(--accent)}
+.snd:focus-visible,.sndw a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.backbtn{left:50%!important;right:auto!important;transform:translateX(-50%);top:calc(7px + env(safe-area-inset-top,0px))!important;font:11px var(--mono)!important;letter-spacing:.12em!important;text-transform:uppercase;padding:6px 14px!important;line-height:1.2}
+.hud a{pointer-events:auto;position:relative;z-index:30;color:inherit;text-decoration:none;border-bottom:1px solid var(--edge)}
+.hud a:hover{color:var(--fg)}
+.face{box-sizing:border-box}
+
+.face::before{content:"";position:absolute;inset:0;pointer-events:none}
+.face.front::before{background:linear-gradient(to right,rgba(0,0,0,.16),rgba(0,0,0,0) 9%)}
+.face.back::before{background:linear-gradient(to left,rgba(0,0,0,.16),rgba(0,0,0,0) 9%)}
+/* header: mix credit on top, then Play + Back side by side, same on all devices */
+.sndw{top:calc(10px + env(safe-area-inset-top,0px));flex-direction:row;gap:12px}
+.hdrrow{display:flex;gap:10px;align-items:center;position:relative}
+.backbtn{position:absolute!important;transform:none!important;top:0!important;left:auto!important;right:calc(100% + 10px)!important;white-space:nowrap}
+.hint{top:var(--hy,80px)!important;left:0;right:0;text-transform:uppercase}
+@media (max-height:520px){.arrow{display:none}}
+.label{display:none}
+.ttl span{margin-left:12px}
+.pdfb{pointer-events:auto;margin-left:14px;display:inline-block;color:var(--fg);text-decoration:none;border:1px solid var(--edge);border-radius:999px;padding:4px 11px;line-height:1.2;vertical-align:middle}
+.pdfb:hover{border-color:var(--accent)}
+.pdfb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ttl{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));text-align:center;font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);line-height:1.6;pointer-events:none;z-index:15}
+@media (max-height:520px){.ttl{bottom:6px}.ttl br{display:none}.ttl span{margin-left:10px}}
+</style>
+
+<div class="hint" id="hint">Tap to open</div>
+<button class="arrow prev" id="prev" aria-label="Previous page" hidden>←</button>
+<button class="arrow next" id="next" aria-label="Next page" hidden>→</button>
+<div class="room" id="room"></div>
+
+<audio id="mix" src="mix.mp3?v=2" loop preload="none"></audio>
+<div class="sndw"><div class="hdrrow"><button class="backbtn" id="back" hidden>← BACK</button><button class="snd" id="snd" aria-pressed="false" aria-label="Play mix"><span id="sndt">▶ Play</span></button></div><span>Mix by <a href="https://www.instagram.com/xmyuza_1/" target="_blank" rel="noopener">@xmyuza_1</a></span></div>
+<b id="count" hidden></b>
+<div class="ttl">Nipple Pleasure Zine<span>奶头乐</span><a class="pdfb" href="pdf/Daki_Zine_Nipple_Pleasure.pdf" target="_blank" rel="noopener">PDF</a></div>
+
+
+<script>
+const ZINES = [
+  { id: 'nipple-pleasure', num: '', sub: 'Nipple Pleasure<br>奶头乐', dir: 'd', n: 52 },
+];
+const WEBP = (() => { try { const c = document.createElement('canvas'); c.width = c.height = 1; return c.toDataURL('image/webp').indexOf('image/webp') === 5; } catch (e) { return false; } })();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR = reduce ? 1 : 700;
+const room = document.getElementById('room'), count = document.getElementById('count'), hint = document.getElementById('hint');
+const backBtn = document.getElementById('back'), prevBtn = document.getElementById('prev'), nextBtn = document.getElementById('next');
+let active = null;
+
+function makeBook(z, idx){
+  const src = i => WEBP ? `w/${String(i).padStart(2,'0')}.webp` : `${z.dir}/${String(i).padStart(2,'0')}.jpg`;
+  const LAST = z.n / 2;
+  const el = document.createElement('div'); el.className = 'zine'; el.tabIndex = 0;
+  el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Zine: Nipple Pleasure, 奶头乐');
+  el.innerHTML = `<div class="book"><div class="half l"></div><div class="half r"></div></div>
+    <div class="label"><b>Daki Zine<br>${z.sub}</b></div>`;
+  room.append(el);
+  const book = el.querySelector('.book'), L = el.querySelector('.half.l'), R = el.querySelector('.half.r');
+  const b = { z, idx, el, k: 0, busy: false, loaded: false };
+  function setHalf(h, i){
+    if (i === null || i < 0 || i > z.n - 1) { h.classList.add('empty'); h.style.backgroundImage = ''; }
+    else { h.classList.remove('empty'); h.style.backgroundImage = `url(${src(i)})`; }
+  }
+  const pagesOf = s => [2*s-1 >= 1 ? 2*s-1 : null, 2*s <= z.n-1 ? 2*s : null];
+  const shift = s => s === 0 ? 'translateX(-25%)' : s === LAST ? 'translateX(25%)' : 'translateX(0)';
+  b.label = () => b.k === 0 ? 'Cover' : b.k === LAST ? 'Back' : `${2*b.k-1}–${2*b.k} / ${z.n-2}`;
+  b.atStart = () => b.k === 0; b.atEnd = () => b.k === LAST;
+  b.render = () => { const [a, c] = pagesOf(b.k); setHalf(L, a); setHalf(R, c); book.style.transform = shift(b.k); if (active === b) hud(); };
+  const got = new Set(), queue = []; let running = 0;
+  function pump(){
+    while (running < 3 && queue.length) {
+      const i = queue.shift(); if (got.has(i)) continue; got.add(i); running++;
+      const im = new Image(); im.onload = im.onerror = () => { running--; pump(); }; im.src = src(i);
+    }
+  }
+  b.want = (from, count, urgent) => {   // pages from..from+count, urgent ones jump the queue
+    const list = []; for (let i = Math.max(0, from); i < Math.min(z.n, from + count); i++) if (!got.has(i)) list.push(i);
+    if (urgent) queue.unshift(...list); else queue.push(...list); pump();
+  };
+  b.preload = () => { if (b.loaded) return; b.loaded = true; b.want(0, 8, true); b.want(8, z.n, false); };
+  function makeLeaf(front, back){
+    const leaf = document.createElement('div'); leaf.className = 'leaf';
+    const f = document.createElement('div'); f.className = 'face front'; if (front !== null) f.style.backgroundImage = `url(${src(front)})`;
+    const bk = document.createElement('div'); bk.className = 'face back'; if (back !== null) bk.style.backgroundImage = `url(${src(back)})`;
+    leaf.append(f, bk); book.append(leaf); return [leaf, f, bk];
+  }
+  function animate(leaf, f, bk, from, to, done){
+    const t0 = performance.now(), ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+    (function step(now){
+      const t = Math.min(1, (now - t0) / DUR), ang = from + (to - from) * ease(t);
+      leaf.style.transform = `rotateY(${ang}deg)`;
+      const s = Math.sin(-ang * Math.PI / 180);
+      f.style.setProperty('--shade', (-ang < 90 ? s * .28 : 0).toFixed(3));
+      bk.style.setProperty('--shade', (-ang >= 90 ? s * .28 : 0).toFixed(3));
+      if (t < 1) requestAnimationFrame(step); else done();
+    })(t0);
+  }
+  b.next = () => {
+    if (b.busy) return;
+    if (b.atEnd()) { const nb = books[b.idx + 1]; if (nb) select(nb, false); return; }
+    b.busy = true; hint.style.opacity = 0;
+    const [a] = pagesOf(b.k); setHalf(L, a); setHalf(R, 2*b.k+2 <= z.n-1 ? 2*b.k+2 : null);
+    const [leaf, f, bk] = makeLeaf(2*b.k, 2*b.k+1);
+    book.style.transform = shift(b.k + 1);
+    b.want(2*b.k+2, 6, true);
+    animate(leaf, f, bk, 0, -180, () => { b.k++; b.render(); leaf.remove(); b.busy = false; });
+  };
+  b.prev = () => {
+    if (b.busy) return;
+    if (b.atStart()) { const pb = books[b.idx - 1]; if (pb) select(pb, true); return; }
+    b.busy = true;
+    const [, c] = pagesOf(b.k); setHalf(R, c); setHalf(L, 2*b.k-3 >= 1 ? 2*b.k-3 : null);
+    const [leaf, f, bk] = makeLeaf(2*b.k-2, 2*b.k-1);
+    leaf.style.transform = 'rotateY(-180deg)'; book.style.transform = shift(b.k - 1);
+    b.want(2*b.k-7, 6, true);
+    animate(leaf, f, bk, -180, 0, () => { b.k--; b.render(); leaf.remove(); b.busy = false; });
+  };
+  b.close = () => { b.k = 0; b.render(); };
+  b.openAt = end => { b.k = end ? LAST : 0; b.render(); };
+  el.addEventListener('click', e => {
+    if (swiped) { swiped = false; return; }
+    if (active !== b) { select(b); setTimeout(() => { if (active === b && b.atStart()) b.next(); }, 380); return; }
+    (e.clientX < innerWidth / 2) ? b.prev() : b.next();
+  });
+  el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && active !== b) { e.preventDefault(); select(b); setTimeout(() => { if (active === b && b.atStart()) b.next(); }, 380); } });
+  b.render();
+  return b;
+}
+const books = ZINES.map(makeBook);
+
+function size(){
+  const ph = Math.min(innerHeight * 0.78, (innerWidth - 32) * 0.94 / 2 / 0.7071);
+  document.documentElement.style.setProperty('--ph', ph + 'px');
+  document.documentElement.style.setProperty('--pw', (ph * 0.7071) + 'px');
+  layout();
+}
+function layout(){
+  const W = innerWidth, H = innerHeight, pw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pw'));
+  const ph = pw / 0.7071, short = H <= 520;
+  const row = true, bot = short ? 24 : 34;
+  books.forEach(b => {
+    let sc, cls = '', cy;
+    if (!active) {                       // closed: only the cover is visible, label underneath
+      const lab = 0, t = 78;
+      sc = Math.min((H - t - lab - bot) / ph, (W - 32) / pw);
+      cy = t + (H - t - lab - bot) * 0.5;
+      document.documentElement.style.setProperty('--hy', (cy - ph * sc / 2 - 24) + 'px');
+    } else {                              // open spread
+      const side = W < 640 || short ? 6 : 76, t = short ? 48 : 52;
+      sc = Math.min((H - t - bot) / ph, (W - 2 * side) / (2 * pw));
+      const sh = ph * sc; cy = Math.min(Math.max(H * 0.48, t + sh / 2), H - bot - sh / 2); cls = 'active';
+    }
+    b.el.style.transform = `translate(-50%,-50%) translate(0px, ${cy - H / 2}px) scale(${sc})`;
+    b.el.className = 'zine ' + cls;
+    b.el.style.setProperty('--inv', (1 / sc).toFixed(3));
+  });
+}
+function hud(){
+  if (!active) { count.textContent = ''; return; }
+  count.textContent = active.label();
+  prevBtn.disabled = active.atStart() && active.idx === 0; nextBtn.disabled = active.atEnd() && active.idx === books.length - 1;
+}
+function select(b, atEnd){
+  if (active && active !== b) active.close();
+  active = b; b.preload();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (atEnd !== undefined) b.openAt(atEnd);
+  backBtn.hidden = false; prevBtn.hidden = false; nextBtn.hidden = false;
+  hint.style.opacity = 0;
+  layout(); hud();
+  try { history.replaceState(null, '', '#' + b.z.id); } catch (e) {}
+}
+function deselect(){
+  if (active) active.close();
+  active = null; backBtn.hidden = true; prevBtn.hidden = true; nextBtn.hidden = true;
+  hint.textContent = 'Tap to open'; hint.style.opacity = 1;
+  layout(); hud();
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+backBtn.addEventListener('click', deselect);
+prevBtn.addEventListener('click', () => active && active.prev());
+nextBtn.addEventListener('click', () => active && active.next());
+addEventListener('keydown', e => {
+  if (!active) return;
+  if (['ArrowRight','PageDown'].includes(e.key)) { e.preventDefault(); active.next(); }
+  if (['ArrowLeft','PageUp'].includes(e.key)) { e.preventDefault(); active.prev(); }
+  if (e.key === 'Escape') deselect();
+});
+let tx0 = null, swiped = false;
+addEventListener('touchstart', e => { tx0 = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => {
+  if (tx0 === null || !active) { tx0 = null; return; }
+  const dx = e.changedTouches[0].clientX - tx0; tx0 = null;
+  if (Math.abs(dx) > 40) { swiped = true; setTimeout(() => swiped = false, 400); dx < 0 ? active.next() : active.prev(); }
+});
+addEventListener('resize', size);
+size();
+const start = books.find(b => '#' + b.z.id === location.hash);
+if (start) select(start);
+
+// background mix: starts on first interaction (browsers block autoplay with sound), fades in, toggle button
+(() => {
+  const a = document.getElementById('mix'), btn = document.getElementById('snd'), t = document.getElementById('sndt');
+  let on = false, muted = false, fadeT = null;
+  const set = v => { on = v; btn.setAttribute('aria-pressed', v); t.textContent = v ? '■ Stop' : '▶ Play'; btn.setAttribute('aria-label', v ? 'Stop mix' : 'Play mix'); };
+  function fade(to, ms, done){ clearInterval(fadeT); const from = a.volume, st = performance.now();
+    fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - st) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fadeT); done && done(); } }, 40); }
+  function play(){ clearInterval(fadeT); a.volume = 1; const p = a.play(); if (p) p.then(() => set(true)).catch(() => set(false)); }
+  function stop(){ clearInterval(fadeT); a.pause(); set(false); }
+  btn.addEventListener('click', e => { e.stopPropagation(); muted = on; on ? stop() : play(); });
+  const first = (e) => { if (e && e.target && e.target.closest && e.target.closest('a')) return; removeEventListener('pointerdown', first, true); removeEventListener('keydown', first, true); if (!muted && !on) play(); };
+  addEventListener('pointerdown', first, true); addEventListener('keydown', first, true);
+})();
+</script>
+
+</body></html>
