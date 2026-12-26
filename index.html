@@ -100,7 +100,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--mono);overflow:hidde
 <audio id="mix" src="mix.mp3?v=2" loop preload="none"></audio>
 <div class="sndw"><div class="hdrrow"><button class="backbtn" id="back" hidden>← BACK</button><button class="snd" id="snd" aria-pressed="false" aria-label="Play mix"><span id="sndt">▶ Play</span></button></div><span>Mix by <a href="https://www.instagram.com/xmyuza_1/" target="_blank" rel="noopener">@xmyuza_1</a></span></div>
 <b id="count" hidden></b>
-<div class="ttl">Nipple Pleasure Zine<span>奶头乐</span><a class="pdfb" href="pdf/Daki_Zine_Nipple_Pleasure.pdf?v=3" target="_blank" rel="noopener">PDF</a></div>
+<div class="ttl">Nipple Pleasure Zine<span>奶头乐</span><a class="pdfb" href="pdf/Daki_Zine_Nipple_Pleasure.pdf?v=4" target="_blank" rel="noopener">PDF</a></div>
 
 
 <script>
@@ -115,7 +115,7 @@ const backBtn = document.getElementById('back'), prevBtn = document.getElementBy
 let active = null;
 
 function makeBook(z, idx){
-  const src = i => WEBP ? `w/${String(i).padStart(2,'0')}.webp?v=3` : `${z.dir}/${String(i).padStart(2,'0')}.jpg?v=3`;
+  const src = i => WEBP ? `w/${String(i).padStart(2,'0')}.webp?v=4` : `${z.dir}/${String(i).padStart(2,'0')}.jpg?v=4`;
   const LAST = z.n / 2;
   const el = document.createElement('div'); el.className = 'zine'; el.tabIndex = 0;
   el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Zine: Nipple Pleasure, 奶头乐');
